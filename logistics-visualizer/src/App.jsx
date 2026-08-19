@@ -8,9 +8,9 @@ import ComparisonPanel from "./components/ComparisonPanel";
 import { fetchGraph, calculateShortest, calculateMultiStop, compareRoutes } from "./services/api";
 import { enrichEdgesWithRoadData } from "./utils/osrmService";
 
-// ── helpers ────────────────────────────────────────────────────────────────────
+// ── helpers 
 
-/** Sum durationMin for every hop in `path` using liveEdges. Returns null if any hop is unknown. */
+
 function computePathDuration(path, liveEdges) {
   if (!path || path.length < 2 || !liveEdges || liveEdges.length === 0) return null;
   let total = 0;
@@ -26,7 +26,7 @@ function computePathDuration(path, liveEdges) {
   return total;
 }
 
-// ── main component ─────────────────────────────────────────────────────────────
+
 
 export default function App() {
   const [mode, setMode] = useState("single"); // "single" | "multi" | "compare"
@@ -63,7 +63,7 @@ export default function App() {
         if (!cancelled) {
           setWarehouses(data.warehouses);
           setStaticEdges(data.edges);
-          setLiveEdges(data.edges); // temporary until OSRM enriches
+          setLiveEdges(data.edges); 
           setGraphLoading(false);
         }
       } catch (err) {
@@ -78,7 +78,6 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
 
-  // Enrich edges with real road data once graph is loaded
   useEffect(() => {
     if (staticEdges.length === 0 || Object.keys(warehouseMap).length === 0) return;
 
@@ -102,7 +101,6 @@ export default function App() {
   const [singleError, setSingleError] = useState(false);
   const [singleLoading, setSingleLoading] = useState(false);
 
-  // Set default source/destination once warehouses load
   useEffect(() => {
     if (warehouses.length >= 2) {
       setSource((prev) => prev || warehouses[0].id);
@@ -145,7 +143,7 @@ export default function App() {
     setSingleError(false);
   }, []);
 
-  // Compute ETA for single result whenever result or liveEdges change
+
   const singleDuration = useMemo(
     () => singleResult ? computePathDuration(singleResult.path, liveEdges) : null,
     [singleResult, liveEdges]
@@ -158,7 +156,6 @@ export default function App() {
   const [multiError, setMultiError] = useState(false);
   const [multiLoading, setMultiLoading] = useState(false);
 
-  // Set default multi-start once warehouses load
   useEffect(() => {
     if (warehouses.length >= 1) {
       setMultiStart((prev) => prev || warehouses[0].id);
@@ -206,11 +203,11 @@ export default function App() {
   // --- compare-routes state ---
   const [compareSource, setCompareSource] = useState("");
   const [compareDest, setCompareDest] = useState("");
-  const [compareResults, setCompareResults] = useState(null); // Array<{path, distance}>
+  const [compareResults, setCompareResults] = useState(null); 
   const [compareError, setCompareError] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
 
-  // Set default compare source/destination once warehouses load
+
   useEffect(() => {
     if (warehouses.length >= 2) {
       setCompareSource((prev) => prev || warehouses[0].id);
@@ -253,7 +250,7 @@ export default function App() {
     setCompareError(false);
   }, [warehouses]);
 
-  // Enrich compareResults with per-route durationMin from liveEdges
+  
   const compareResultsWithDuration = useMemo(() => {
     if (!compareResults) return null;
     return compareResults.map((r) => ({
@@ -262,14 +259,14 @@ export default function App() {
     }));
   }, [compareResults, liveEdges]);
 
-  // --- derived path passed to the map, depending on active mode ---
+
   const highlightedPath = useMemo(() => {
     if (mode === "single") return singleResult?.path ?? null;
     if (mode === "multi") return multiResult?.path ?? null;
-    return null; // compare mode uses comparisonPaths instead
+    return null; 
   }, [mode, singleResult, multiResult]);
 
-  // In compare mode, highlight Route 1 (recommended) for the vehicle animation
+
   const vehiclePath = useMemo(() => {
     if (mode === "compare" && compareResults && compareResults.length > 0) {
       return compareResults[0].path;
@@ -277,13 +274,13 @@ export default function App() {
     return highlightedPath;
   }, [mode, compareResults, highlightedPath]);
 
-  // --- comparison paths for the map (only in compare mode) ---
+  
   const comparisonPaths = useMemo(() => {
     if (mode === "compare") return compareResults ?? null;
     return null;
   }, [mode, compareResults]);
 
-  // --- loading state while graph is being fetched ---
+
   if (graphLoading) {
     return (
       <div className="flex items-center justify-center w-screen h-screen bg-gray-50 dark:bg-gray-900">
