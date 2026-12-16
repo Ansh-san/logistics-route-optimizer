@@ -11,9 +11,19 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // --- Middleware ---
+const allowedOrigins = (
+  process.env.CORS_ORIGIN || "https://logistics-route-optimizer.netlify.app"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+if (process.env.NODE_ENV !== "production") {
+  allowedOrigins.push("http://localhost:5173");
+}
+
 app.use(
   cors({
-    origin: "https://logistics-route-optimizer.netlify.app",
+    origin: allowedOrigins,
   })
 );
 app.use(express.json());

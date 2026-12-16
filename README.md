@@ -82,7 +82,7 @@ cd server
 npm install
 ```
 
-Create a `.env` file in `server/`:
+Copy the example env files (`server/.env.example` to `server/.env`, and `logistics-visualizer/.env.example` to `logistics-visualizer/.env`) and fill in your values. For the backend, `server/.env` should contain:
 ```env
 MONGODB_URI=your_mongodb_atlas_connection_string
 PORT=5000
