@@ -186,6 +186,7 @@ function useAnimatedPath(pathNodeIds) {
 
   useEffect(() => {
     if (!pathNodeIds || pathNodeIds.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the animation counters when there is no route to animate
       setVisibleCount(0);
       setProgress(0);
       return;

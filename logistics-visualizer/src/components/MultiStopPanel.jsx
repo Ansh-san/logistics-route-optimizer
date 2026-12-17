@@ -13,7 +13,6 @@ function MultiStopPanel({
   hasError,
   isLoading,
   edgesLoading,
-  isDark,
 }) {
   const stopCandidates = warehouses.filter((w) => w.id !== startId);
 

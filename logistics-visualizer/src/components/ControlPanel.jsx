@@ -24,7 +24,6 @@ function ControlPanel({
   hasError,
   isLoading,
   edgesLoading,
-  isDark,
 }) {
   const eta = formatDuration(durationMin);
 

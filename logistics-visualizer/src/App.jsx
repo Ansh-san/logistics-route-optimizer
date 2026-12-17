@@ -103,6 +103,7 @@ export default function App() {
 
   useEffect(() => {
     if (warehouses.length >= 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sets default source and destination once warehouses load
       setSource((prev) => prev || warehouses[0].id);
       setDestination((prev) => prev || warehouses[1].id);
     }
@@ -158,6 +159,7 @@ export default function App() {
 
   useEffect(() => {
     if (warehouses.length >= 1) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sets default multi-stop start once warehouses load
       setMultiStart((prev) => prev || warehouses[0].id);
     }
   }, [warehouses]);
@@ -210,6 +212,7 @@ export default function App() {
 
   useEffect(() => {
     if (warehouses.length >= 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sets default compare source and destination once warehouses load
       setCompareSource((prev) => prev || warehouses[0].id);
       setCompareDest((prev) => prev || warehouses[1].id);
     }

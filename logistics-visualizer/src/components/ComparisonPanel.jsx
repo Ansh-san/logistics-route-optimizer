@@ -29,7 +29,6 @@ function ComparisonPanel({
   isLoading,
   edgesLoading,
   warehouseMap,
-  isDark,
 }) {
   return (
     <div className="absolute top-4 left-4 z-10 w-80 rounded-2xl bg-white/90 dark:bg-gray-800/90 backdrop-blur-md shadow-xl border border-gray-200 dark:border-gray-700 p-5 max-h-[calc(100vh-2rem)] overflow-y-auto">
