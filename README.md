@@ -1,3 +1,4 @@
+[![CI](https://github.com/Ansh-san/logistics-route-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ansh-san/logistics-route-optimizer/actions/workflows/ci.yml)
 # 🚚 Logistics Route Optimizer
 
 **An interactive, full-stack route optimization visualizer** for logistics networks — built with real road-network routing, multiple pathfinding algorithms, and a live MERN backend.
