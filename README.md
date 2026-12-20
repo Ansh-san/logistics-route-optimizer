@@ -1,7 +1,7 @@
 [![CI](https://github.com/Ansh-san/logistics-route-optimizer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ansh-san/logistics-route-optimizer/actions/workflows/ci.yml)
 # 🚚 Logistics Route Optimizer
 
-**An interactive, full-stack route optimization visualizer** for logistics networks — built with real road-network routing, multiple pathfinding algorithms, and a live MERN backend.
+**An interactive, full-stack route optimization visualizer** for logistics networks — built with server-side pathfinding algorithms, real road geometry from OSRM, and a live MERN backend.
 
 Plan optimal delivery routes across a network of Indian warehouses, compare alternate paths, optimize multi-stop delivery orders, and watch it all animate on a live map with real road geometry — not just straight lines between cities.
 
@@ -14,7 +14,7 @@ Plan optimal delivery routes across a network of Indian warehouses, compare alte
 ## ✨ Features
 
 ### 🗺️ Real Road-Network Routing
-Routes aren't straight lines between coordinates — every path is fetched from **OSRM (Open Source Routing Machine)**, giving real road distances, real driving durations, and real curved road geometry rendered on the map.
+Routes aren't drawn as straight lines between coordinates. The browser fetches each road segment from **OSRM (Open Source Routing Machine)**, which supplies the real curved road geometry rendered on the map and the driving durations used for ETAs. Route optimization itself (shortest path, multi-stop order, alternates) runs on the server using the distances stored in MongoDB, not on OSRM distances.
 
 ### ⚡ Single Route Optimization
 Pick any two warehouses and instantly compute the shortest path using **Dijkstra's Algorithm**, complete with total distance and estimated travel time.
@@ -47,7 +47,7 @@ Full dark theme support, including dynamically swapped dark map tiles.
 | **Yen's Algorithm** | Top-k shortest loopless paths, for route comparison |
 | **Permutation-based TSP solver** | Optimal visiting order for multi-stop deliveries |
 
-All routing logic is implemented in pure, framework-agnostic JavaScript (`routingUtils.js`), decoupled from both the UI and the database layer — the same core algorithm code runs unmodified on both the client and the Express server.
+All routing runs server-side. The algorithms are implemented in pure, framework-agnostic JavaScript (`server/utils/routingUtils.js`), decoupled from the database layer and covered by unit tests; the React client only calls the API and renders the results.
 
 ---
 
@@ -122,7 +122,7 @@ The demo dataset includes 6 major Indian logistics hubs:
 
 **Delhi · Mumbai · Bengaluru · Kolkata · Hyderabad · Chennai**
 
-Each is connected by realistic road routes, enriched at runtime with live OSRM data.
+Each is connected by road routes whose distances are stored in MongoDB; the browser enriches them at runtime with live OSRM road geometry and driving durations.
 
 ---
 
@@ -133,13 +133,13 @@ logistics-route-optimizer/
 ├── logistics-visualizer/     # React (Vite) frontend
 │   └── src/
 │       ├── components/       # Map, control panels, comparison UI
-│       ├── utils/             # Dijkstra, Yen's algorithm, TSP solver, OSRM service
-│       └── data/               # Static warehouse graph (dev fallback)
+│       ├── services/         # API client for the Express backend
+│       └── utils/             # OSRM service (road geometry and ETAs)
 └── server/                    # Express + MongoDB backend
     ├── controllers/
     ├── models/
     ├── routes/
-    └── utils/                  # Server-side routing logic (mirrors frontend)
+    └── utils/                  # Routing algorithms: Dijkstra, Yen's, TSP solver
 ```
 
 ---
