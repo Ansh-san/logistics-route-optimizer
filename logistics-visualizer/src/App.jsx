@@ -8,26 +8,6 @@ import ComparisonPanel from "./components/ComparisonPanel";
 import { fetchGraph, calculateShortest, calculateMultiStop, compareRoutes } from "./services/api";
 import { enrichEdgesWithRoadData } from "./utils/osrmService";
 
-// ── helpers 
-
-
-function computePathDuration(path, liveEdges) {
-  if (!path || path.length < 2 || !liveEdges || liveEdges.length === 0) return null;
-  let total = 0;
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i];
-    const b = path[i + 1];
-    const edge = liveEdges.find(
-      (e) => (e.source === a && e.target === b) || (e.target === a && e.source === b)
-    );
-    if (!edge || edge.durationMin == null) return null;
-    total += edge.durationMin;
-  }
-  return total;
-}
-
-
-
 export default function App() {
   const [mode, setMode] = useState("single"); // "single" | "multi" | "compare"
 
@@ -145,11 +125,6 @@ export default function App() {
   }, []);
 
 
-  const singleDuration = useMemo(
-    () => singleResult ? computePathDuration(singleResult.path, liveEdges) : null,
-    [singleResult, liveEdges]
-  );
-
   // --- multi-stop state ---
   const [multiStart, setMultiStart] = useState("");
   const [selectedStops, setSelectedStops] = useState([]);
@@ -208,6 +183,7 @@ export default function App() {
   const [compareResults, setCompareResults] = useState(null); 
   const [compareError, setCompareError] = useState(false);
   const [compareLoading, setCompareLoading] = useState(false);
+  const [compareDistanceSource, setCompareDistanceSource] = useState(null);
 
 
   useEffect(() => {
@@ -221,12 +197,14 @@ export default function App() {
   const handleCompareSourceChange = useCallback((id) => {
     setCompareSource(id);
     setCompareResults(null);
+    setCompareDistanceSource(null);
     setCompareError(false);
   }, []);
 
   const handleCompareDestChange = useCallback((id) => {
     setCompareDest(id);
     setCompareResults(null);
+    setCompareDistanceSource(null);
     setCompareError(false);
   }, []);
 
@@ -236,8 +214,10 @@ export default function App() {
       setCompareError(false);
       const outcome = await compareRoutes(compareSource, compareDest);
       setCompareResults(outcome.routes);
+      setCompareDistanceSource(outcome.distanceSource ?? null);
     } catch {
       setCompareResults(null);
+      setCompareDistanceSource(null);
       setCompareError(true);
     } finally {
       setCompareLoading(false);
@@ -250,17 +230,10 @@ export default function App() {
       setCompareDest(warehouses[1].id);
     }
     setCompareResults(null);
+    setCompareDistanceSource(null);
     setCompareError(false);
   }, [warehouses]);
 
-  
-  const compareResultsWithDuration = useMemo(() => {
-    if (!compareResults) return null;
-    return compareResults.map((r) => ({
-      ...r,
-      durationMin: computePathDuration(r.path, liveEdges),
-    }));
-  }, [compareResults, liveEdges]);
 
 
   const highlightedPath = useMemo(() => {
@@ -384,7 +357,6 @@ export default function App() {
           onCalculate={handleCalculateSingle}
           onReset={handleResetSingle}
           result={singleResult}
-          durationMin={singleDuration}
           hasError={singleError}
           isLoading={singleLoading}
           edgesLoading={edgesLoading}
@@ -416,11 +388,12 @@ export default function App() {
           onDestinationChange={handleCompareDestChange}
           onCompare={handleCompare}
           onReset={handleResetCompare}
-          routes={compareResultsWithDuration}
+          routes={compareResults}
           hasError={compareError}
           isLoading={compareLoading}
           edgesLoading={edgesLoading}
           warehouseMap={warehouseMap}
+          distanceSource={compareDistanceSource}
           isDark={isDark}
         />
       )}

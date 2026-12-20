@@ -20,12 +20,11 @@ function ControlPanel({
   onCalculate,
   onReset,
   result,
-  durationMin,
   hasError,
   isLoading,
   edgesLoading,
 }) {
-  const eta = formatDuration(durationMin);
+  const eta = formatDuration(result?.durationMin);
 
   return (
     <div className="absolute top-4 left-4 z-10 w-80 rounded-2xl bg-white/90 dark:bg-gray-800/90 backdrop-blur-md shadow-xl border border-gray-200 dark:border-gray-700 p-5">
@@ -35,7 +34,7 @@ function ControlPanel({
       {edgesLoading && (
         <div className="mb-3 rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 px-3 py-2 text-xs text-gray-500 dark:text-gray-300 flex items-center gap-2">
           <span className="inline-block h-3 w-3 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
-          Fetching real road distances…
+          Loading road map…
         </div>
       )}
 
@@ -102,6 +101,11 @@ function ControlPanel({
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 truncate">
             {result.path.join(" → ")}
           </div>
+          {result.distanceSource === "static" && (
+            <div className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+              Estimated distance (live road data unavailable)
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -6,10 +6,10 @@
 const OSRM_BASE_URL = "https://router.project-osrm.org/route/v1/driving";
 
 /**
- * Fetches real road-network route between two lat/lng points.
+ * Fetches road geometry between two lat/lng points for map rendering.
  * @param {{lat: number, lng: number}} from
  * @param {{lat: number, lng: number}} to
- * @returns {Promise<{distanceKm: number, durationMin: number, geometry: [number, number][]} | null>}
+ * @returns {Promise<{geometry: [number, number][]} | null>}
  *          geometry is an array of [lat, lng] pairs for the actual road path.
  */
 export async function fetchRoadRoute(from, to) {
@@ -34,11 +34,7 @@ export async function fetchRoadRoute(from, to) {
     // GeoJSON coords are [lng, lat] — flip to [lat, lng] for Leaflet
     const geometry = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
 
-    return {
-      distanceKm: Math.round(route.distance / 1000),
-      durationMin: Math.round(route.duration / 60),
-      geometry,
-    };
+    return { geometry };
   } catch (err) {
     console.error("OSRM fetch error:", err);
     return null;
@@ -46,10 +42,9 @@ export async function fetchRoadRoute(from, to) {
 }
 
 /**
- * Fetches road routes for every edge in the graph, in parallel.
- * Returns edges enriched with real distance + road geometry.
- * Falls back to the original static distance/straight line if a
- * particular OSRM call fails, so the app never fully breaks.
+ * Fetches road geometry for every edge in the graph, in parallel.
+ * Falls back to a straight line if a particular OSRM call fails,
+ * so the map never breaks. Distances and ETAs come from the server.
  */
 export async function enrichEdgesWithRoadData(edges, warehouseMap) {
   const results = await Promise.all(
@@ -62,16 +57,13 @@ export async function enrichEdgesWithRoadData(edges, warehouseMap) {
         return {
           ...edge,
           geometry: [[source.lat, source.lng], [target.lat, target.lng]],
-          durationMin: null,
           isFallback: true,
         };
       }
 
       return {
         ...edge,
-        distance: road.distanceKm, // overwrite static estimate with real road km
         geometry: road.geometry,
-        durationMin: road.durationMin,
         isFallback: false,
       };
     })
