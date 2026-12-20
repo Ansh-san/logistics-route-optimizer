@@ -97,17 +97,23 @@ function median(xs) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(3)} ms`);
-const fmtMB = (b) => `${(b / 1024 / 1024).toFixed(2)} MB`;
 
-const gcForced = typeof global.gc === "function";
+const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(3)} ms`);
+const fmtMB = (b) => `${b < 0 ? "-" : ""}${(Math.abs(b) / 1024 / 1024).toFixed(2)} MB`;
+
+const WARMUPS = 3;
+const RUNS = 25;
+const FAST_THRESHOLD_MS = 100;
+
+const gcAvailable = typeof global.gc === "function";
 function heapNow() {
-  if (gcForced) global.gc();
+  if (gcAvailable) global.gc();
   return process.memoryUsage().heapUsed;
 }
 
-function timeRuns(fn, runs) {
-  fn(); // one warm-up run (not counted)
+// 3 warm-up runs (not counted), then `runs` measured runs.
+function measure(fn, runs = RUNS, warmups = WARMUPS) {
+  for (let i = 0; i < warmups; i++) fn();
   const times = [];
   for (let i = 0; i < runs; i++) {
     const t0 = performance.now();
@@ -127,13 +133,14 @@ log();
 log(`- Node: ${process.version}`);
 log(`- OS: ${os.type()} ${os.release()} (${os.platform()} ${os.arch()})`);
 log(`- CPU: ${os.cpus()[0].model} (${os.cpus().length} logical cores)`);
-log(`- GC forced before heap readings: ${gcForced ? "yes (--expose-gc)" : "no (global.gc not available)"}`);
+log(`- global.gc() called before heap readings: ${gcAvailable ? "yes (--expose-gc)" : "NO (global.gc not available, heap numbers unreliable)"}`);
+log(`- Fast rows (first run < ${FAST_THRESHOLD_MS} ms): ${WARMUPS} warm-up runs, then median/min/max of ${RUNS} measured runs. Slower rows: one run.`);
 log();
 
 // 1. Dijkstra
 log("## 1. findShortestPath (Dijkstra), random connected graphs, avg degree ~4");
 log();
-log("Median of 20 runs (after 1 warm-up run), random start/end pair per run, seeded RNG.");
+log(`Median of ${RUNS} runs after ${WARMUPS} warm-ups; seeded RNG picks the start/end pairs.`);
 log();
 log("| Nodes | Edges | Median | Min | Max |");
 log("|---:|---:|---:|---:|---:|");
@@ -142,29 +149,33 @@ for (const n of [100, 1000, 10000]) {
   const g = randomConnectedGraph(n, 12345 + n);
   graphs[n] = g;
   let idx = 0;
-  const pairs = Array.from({ length: 21 }, () => [
+  const pairs = Array.from({ length: WARMUPS + RUNS }, () => [
     `n${Math.floor(g.rng() * n)}`,
     `n${Math.floor(g.rng() * n)}`,
   ]);
-  const times = timeRuns(() => {
-    const [a, b] = pairs[idx++ % pairs.length];
+  const times = measure(() => {
+    const [a, b] = pairs[idx++];
     findShortestPath(g.nodes, g.edges, a, b);
-  }, 20);
+  });
   log(
     `| ${n} | ${g.edges.length} | ${fmtMs(median(times))} | ${fmtMs(Math.min(...times))} | ${fmtMs(Math.max(...times))} |`
   );
 }
+log();
+log("\\* Each Dijkstra time includes building the adjacency list, because `findShortestPath` rebuilds it on every call.");
 log();
 
 // 2. Multi-stop
 log("## 2. solveMultiStopRoute (permutation TSP)");
 log();
 log(
-  `Single run per row (no repeats; heap delta = heapUsed after minus before the call${gcForced ? ", GC forced before each reading" : ", GC NOT forced, so deltas are approximate and can be negative"}). Loop over a dataset stops once a run exceeds ${TIME_LIMIT_MS / 1000} s.`
+  `Rows whose first run is under ${FAST_THRESHOLD_MS} ms report median/min/max of ${RUNS} runs after ${WARMUPS} warm-ups; slower rows are a single run (Min/Max shown as "-"). ` +
+    `Heap delta = heapUsed after the first run minus before it, with global.gc() called before each reading (so it is the memory still retained, result held, not the peak). ` +
+    `The loop for a dataset stops once a run exceeds ${TIME_LIMIT_MS / 1000} s.`
 );
 log();
-log("| Dataset | Stops | Permutations | Time | Heap delta |");
-log("|---|---:|---:|---:|---:|");
+log("| Dataset | Stops | Permutations | Runs | Median | Min | Max | Heap delta |");
+log("|---|---:|---:|---:|---:|---:|---:|---:|");
 
 function factorial(n) {
   return n <= 1 ? 1 : n * factorial(n - 1);
@@ -173,28 +184,33 @@ function factorial(n) {
 function runMultiStop(label, nodes, edges, startId, allStops, counts) {
   for (const k of counts) {
     const stops = allStops.slice(0, k);
-    let time, heap, note = "";
+    const perms = factorial(k).toLocaleString("en-US");
+    let firstMs, heap, res;
     try {
       const before = heapNow();
       const t0 = performance.now();
-      const res = solveMultiStopRoute(nodes, edges, startId, stops);
-      time = performance.now() - t0;
+      res = solveMultiStopRoute(nodes, edges, startId, stops);
+      firstMs = performance.now() - t0;
       heap = heapNow() - before;
-      if (!res) note = " (returned null)";
     } catch (err) {
-      log(`| ${label} | ${k} | ${factorial(k).toLocaleString("en-US")} | FAILED: ${err.message} | - |`);
+      log(`| ${label} | ${k} | ${perms} | - | FAILED: ${err.message} | - | - | - |`);
       log();
       log(`Stopped ${label} loop after an error at ${k} stops.`);
       return;
     }
-    const sign = heap < 0 ? "-" : "";
-    log(
-      `| ${label} | ${k} | ${factorial(k).toLocaleString("en-US")} | ${fmtMs(time)}${note} | ${sign}${fmtMB(Math.abs(heap))} |`
-    );
-    if (time > TIME_LIMIT_MS) {
-      log();
-      log(`Stopped ${label} loop: ${k}-stop run took more than ${TIME_LIMIT_MS / 1000} s.`);
-      return;
+    const nullNote = res ? "" : " (null result)";
+    if (firstMs < FAST_THRESHOLD_MS) {
+      const times = measure(() => solveMultiStopRoute(nodes, edges, startId, stops));
+      log(
+        `| ${label} | ${k} | ${perms} | ${RUNS} | ${fmtMs(median(times))}${nullNote} | ${fmtMs(Math.min(...times))} | ${fmtMs(Math.max(...times))} | ${fmtMB(heap)} |`
+      );
+    } else {
+      log(`| ${label} | ${k} | ${perms} | 1 | ${fmtMs(firstMs)}${nullNote} | - | - | ${fmtMB(heap)} |`);
+      if (firstMs > TIME_LIMIT_MS) {
+        log();
+        log(`Stopped ${label} loop: ${k}-stop run took more than ${TIME_LIMIT_MS / 1000} s.`);
+        return;
+      }
     }
   }
 }
@@ -222,19 +238,19 @@ log();
 // 3. Yen's
 log("## 3. findKShortestPaths (k=2), 1,000-node graph");
 log();
-log("Median of 5 runs (after 1 warm-up run), random start/end pair per run.");
+log(`Median of ${RUNS} runs after ${WARMUPS} warm-ups; seeded RNG picks the start/end pairs.`);
 log();
 {
   const g = graphs[1000];
   let idx = 0;
-  const pairs = Array.from({ length: 6 }, () => [
+  const pairs = Array.from({ length: WARMUPS + RUNS }, () => [
     `n${Math.floor(g.rng() * 1000)}`,
     `n${Math.floor(g.rng() * 1000)}`,
   ]);
-  const times = timeRuns(() => {
-    const [a, b] = pairs[idx++ % pairs.length];
+  const times = measure(() => {
+    const [a, b] = pairs[idx++];
     findKShortestPaths(g.nodes, g.edges, a, b, 2);
-  }, 5);
+  });
   log("| Nodes | Median | Min | Max |");
   log("|---:|---:|---:|---:|");
   log(`| 1000 | ${fmtMs(median(times))} | ${fmtMs(Math.min(...times))} | ${fmtMs(Math.max(...times))} |`);
