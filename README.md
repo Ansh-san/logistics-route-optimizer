@@ -14,13 +14,20 @@ Plan optimal delivery routes across a network of Indian warehouses, compare alte
 ## ✨ Features
 
 ### 🗺️ Real Road-Network Routing
-Routes aren't drawn as straight lines between coordinates. The browser fetches each road segment from **OSRM (Open Source Routing Machine)**, which supplies the real curved road geometry rendered on the map and the driving durations used for ETAs. Route optimization itself (shortest path, multi-stop order, alternates) runs on the server using the distances stored in MongoDB, not on OSRM distances.
+Routes aren't drawn as straight lines between coordinates. Road distances and driving durations come from **OSRM (Open Source Routing Machine)**, fetched **by the server**, and route optimization (shortest path, multi-stop order, alternates) runs on those road distances. The browser also uses OSRM, but only for the curved road geometry drawn on the map.
+
+- **Connectivity** (which warehouses are linked) still comes from MongoDB.
+- **Distance and duration** come from OSRM for each edge, fetched in parallel and cached in server memory for 24 hours (failed fetches are cached for 60 seconds).
+- **Fallback:** if any OSRM call fails, the server uses the stored MongoDB distances for the whole request (never a mix) and reports `distanceSource: "static"`; `durationMin` is then `null`.
+- The cache is per server process, so a Render free-tier cold start refetches road data.
+
+Every route response includes `distanceSource` (`"osrm"` or `"static"`) and `durationMin` (the summed driving time along the path, or `null` if unavailable). The compare endpoint returns `distanceSource` once at the top level and `durationMin` on each route.
 
 ### ⚡ Single Route Optimization
-Pick any two warehouses and instantly compute the shortest path using **Dijkstra's Algorithm**, complete with total distance and estimated travel time.
+Pick any two warehouses and instantly compute the shortest path using **Dijkstra's Algorithm**, complete with total distance and estimated travel time (`durationMin`) from server-side OSRM road data, plus `distanceSource` to show whether OSRM or stored distances were used.
 
 ### 📦 Multi-Stop Delivery Optimization
-Select a starting warehouse and multiple delivery stops — the app solves for the **optimal visiting order** (an open-path TSP solved via permutation search), minimizing total distance across the entire route.
+Select a starting warehouse and multiple delivery stops — the app solves for the **optimal visiting order** (an open-path TSP solved via permutation search), minimizing total road distance across the entire route.
 
 ### 🔀 Route Comparison Mode
 See the **top 2 alternate paths** between any two points side by side, powered by **Yen's k-shortest-paths algorithm** — useful for understanding trade-offs, not just the single "best" answer.
@@ -47,7 +54,7 @@ Full dark theme support, including dynamically swapped dark map tiles.
 | **Yen's Algorithm** | Top-k shortest loopless paths, for route comparison |
 | **Permutation-based TSP solver** | Optimal visiting order for multi-stop deliveries |
 
-All routing runs server-side. The algorithms are implemented in pure, framework-agnostic JavaScript (`server/utils/routingUtils.js`), decoupled from the database layer and covered by unit tests; the React client only calls the API and renders the results.
+All routing runs server-side, on edge weights built by `server/utils/roadData.js` (OSRM road distances, or stored distances as a fallback). The algorithms are implemented in pure, framework-agnostic JavaScript (`server/utils/routingUtils.js`), decoupled from the database layer and covered by unit tests; the React client only calls the API and renders the results.
 
 ---
 
@@ -57,11 +64,12 @@ All routing runs server-side. The algorithms are implemented in pure, framework-
 - React (Vite)
 - Tailwind CSS
 - react-leaflet / Leaflet.js
-- OSRM API (road routing & geometry)
+- OSRM API (road geometry for the map only)
 
 **Backend**
 - Node.js + Express
 - MongoDB Atlas + Mongoose
+- OSRM API (road distances and durations, via `server/utils/osrmClient.js`)
 
 ---
 
@@ -122,7 +130,9 @@ The demo dataset includes 6 major Indian logistics hubs:
 
 **Delhi · Mumbai · Bengaluru · Kolkata · Hyderabad · Chennai**
 
-Each is connected by road routes whose distances are stored in MongoDB; the browser enriches them at runtime with live OSRM road geometry and driving durations.
+Each is connected by road routes stored in MongoDB, which define the connectivity. The server fetches road distances and driving durations from OSRM for those routes; the browser fetches OSRM road geometry for drawing them.
+
+> **Note:** The seed distances stored in MongoDB were estimates, and the OSRM road data corrects them. For example, Delhi to Mumbai is 1424 km stored versus 1330.9 km from OSRM in a local run. The stored values remain as the fallback.
 
 ---
 
@@ -134,13 +144,23 @@ logistics-route-optimizer/
 │   └── src/
 │       ├── components/       # Map, control panels, comparison UI
 │       ├── services/         # API client for the Express backend
-│       └── utils/             # OSRM service (road geometry and ETAs)
+│       └── utils/             # OSRM service (road geometry for the map)
 └── server/                    # Express + MongoDB backend
     ├── controllers/
     ├── models/
     ├── routes/
-    └── utils/                  # Routing algorithms: Dijkstra, Yen's, TSP solver
+    └── utils/                  # routingUtils.js (Dijkstra, Yen's, TSP solver),
+                                #   osrmClient.js (OSRM road distance/duration client),
+                                #   roadData.js (edge weights, 24h cache, static fallback)
 ```
+
+---
+
+## ⚠️ Limitations
+
+- The public OSRM demo server is not meant for heavy production use.
+- The first request after a cold start fetches road data for all edges and is slower.
+- Only one fixed 6-warehouse network is supported.
 
 ---
 
