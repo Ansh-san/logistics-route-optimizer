@@ -120,27 +120,25 @@ export function findShortestPath(nodes, edges, startId, endId) {
   return { path, distance: distances[endId] };
 }
 
-// ----- multi-stop route optimization (open-path TSP) -----
+// ----- multi-stop route optimization (open-path TSP, Held-Karp DP) -----
 
-function permutations(arr) {
-  if (arr.length <= 1) return [arr];
-  const result = [];
-  for (let i = 0; i < arr.length; i++) {
-    const rest = [...arr.slice(0, i), ...arr.slice(i + 1)];
-    for (const perm of permutations(rest)) {
-      result.push([arr[i], ...perm]);
-    }
-  }
-  return result;
-}
+export const MAX_MULTI_STOPS = 15;
 
 /**
  * Solves an open-path TSP: visit all stopIds starting from startId,
- * minimizing total travel distance.
+ * minimizing total travel distance. Uses a Held-Karp bitmask DP,
+ * O(2^k * k^2) time and O(2^k * k) memory for k unique stops.
+ * Throws RangeError if there are more than MAX_MULTI_STOPS unique stops.
  */
 export function solveMultiStopRoute(nodes, edges, startId, stopIds) {
   const uniqueStops = [...new Set(stopIds)].filter((id) => id !== startId);
-  if (uniqueStops.length === 0) return null;
+  const k = uniqueStops.length;
+  if (k === 0) return null;
+  if (k > MAX_MULTI_STOPS) {
+    throw new RangeError(
+      `Too many stops: ${k} unique stops requested, the maximum is ${MAX_MULTI_STOPS}`
+    );
+  }
 
   // Pre-compute shortest path between every relevant pair
   const relevantNodes = [startId, ...uniqueStops];
@@ -158,33 +156,76 @@ export function solveMultiStopRoute(nodes, edges, startId, stopIds) {
   const anyUnreachable = Object.values(pairCache).some((r) => r === null);
   if (anyUnreachable) return null;
 
-  let best = null;
-
-  for (const perm of permutations(uniqueStops)) {
-    const sequence = [startId, ...perm];
-    let total = 0;
-    const legs = [];
-
-    for (let i = 0; i < sequence.length - 1; i++) {
-      const from = sequence[i];
-      const to = sequence[i + 1];
-      const leg = pairCache[`${from}|${to}`];
-      total += leg.distance;
-      legs.push({ from, to, distance: leg.distance, path: leg.path });
+  // Distance matrices: fromStart[j] = start -> stop j, between[i * k + j] = stop i -> stop j
+  const fromStart = new Float64Array(k);
+  const between = new Float64Array(k * k);
+  for (let i = 0; i < k; i++) {
+    fromStart[i] = pairCache[`${startId}|${uniqueStops[i]}`].distance;
+    for (let j = 0; j < k; j++) {
+      if (i !== j) between[i * k + j] = pairCache[`${uniqueStops[i]}|${uniqueStops[j]}`].distance;
     }
+  }
 
-    if (!best || total < best.distance) {
-      best = { order: sequence, distance: total, legs };
+  // dp[mask * k + j] = min distance from start, visiting exactly the stops in mask, ending at j
+  const full = (1 << k) - 1;
+  const dp = new Float64Array((1 << k) * k).fill(Infinity);
+  const parent = new Int8Array((1 << k) * k).fill(-1);
+
+  for (let j = 0; j < k; j++) dp[(1 << j) * k + j] = fromStart[j];
+
+  for (let mask = 1; mask <= full; mask++) {
+    for (let j = 0; j < k; j++) {
+      if (!(mask & (1 << j))) continue;
+      const cur = dp[mask * k + j];
+      if (cur === Infinity) continue;
+      for (let next = 0; next < k; next++) {
+        if (mask & (1 << next)) continue;
+        const nextMask = mask | (1 << next);
+        const cand = cur + between[j * k + next];
+        if (cand < dp[nextMask * k + next]) {
+          dp[nextMask * k + next] = cand;
+          parent[nextMask * k + next] = j;
+        }
+      }
     }
+  }
+
+  // Open path: best end stop over the full mask
+  let last = 0;
+  for (let j = 1; j < k; j++) {
+    if (dp[full * k + j] < dp[full * k + last]) last = j;
+  }
+
+  // Reconstruct order via parent table
+  const stopOrder = [];
+  let mask = full;
+  let j = last;
+  while (j !== -1) {
+    stopOrder.push(j);
+    const p = parent[mask * k + j];
+    mask &= ~(1 << j);
+    j = p;
+  }
+  stopOrder.reverse();
+
+  const sequence = [startId, ...stopOrder.map((i) => uniqueStops[i])];
+  let total = 0;
+  const legs = [];
+  for (let i = 0; i < sequence.length - 1; i++) {
+    const from = sequence[i];
+    const to = sequence[i + 1];
+    const leg = pairCache[`${from}|${to}`];
+    total += leg.distance;
+    legs.push({ from, to, distance: leg.distance, path: leg.path });
   }
 
   // Flatten legs into one continuous path
-  const fullPath = [best.legs[0].path[0]];
-  for (const leg of best.legs) {
+  const fullPath = [legs[0].path[0]];
+  for (const leg of legs) {
     fullPath.push(...leg.path.slice(1));
   }
 
-  return { order: best.order, path: fullPath, distance: best.distance, legs: best.legs };
+  return { order: sequence, path: fullPath, distance: total, legs };
 }
 
 // ----- Yen's k-shortest loopless paths -----

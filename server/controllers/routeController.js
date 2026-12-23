@@ -2,6 +2,7 @@ import Warehouse from "../models/Warehouse.js";
 import Edge from "../models/Edge.js";
 import { findShortestPath, solveMultiStopRoute, findKShortestPaths } from "../utils/routingUtils.js";
 import { getRoadEdges, sumPathDuration } from "../utils/roadData.js";
+import { validateMultiStopInput } from "../utils/validateMultiStop.js";
 
 // Avoid float noise (e.g. 984.3 + 346.1 = 1330.4000000000001) in summed km.
 const roundKm = (km) => Math.round(km * 10) / 10;
@@ -63,6 +64,16 @@ export async function multiStop(req, res) {
     }
 
     const warehouses = await Warehouse.find().lean();
+
+    const validation = validateMultiStopInput(
+      startId,
+      stopIds,
+      warehouses.map((w) => w.id)
+    );
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
     const edges = await Edge.find().lean();
 
     const nodes = warehouses.map(({ _id, __v, ...w }) => w);

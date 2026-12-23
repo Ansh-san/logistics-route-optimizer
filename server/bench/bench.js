@@ -233,6 +233,27 @@ runMultiStop(
   cg.nodes.slice(1).map((n) => n.id),
   [6, 7, 8, 9, 10]
 );
+
+// New rows (Held-Karp era): the 12-node graph holds at most 11 stops, so
+// 11 and 12 stops use a 13-node graph, and 15 stops uses a 16-node graph.
+const cg13 = completeGraph(13, 777);
+runMultiStop(
+  "13-node complete graph",
+  cg13.nodes,
+  cg13.edges,
+  "c0",
+  cg13.nodes.slice(1).map((n) => n.id),
+  [11, 12]
+);
+const cg16 = completeGraph(16, 777);
+runMultiStop(
+  "16-node complete graph",
+  cg16.nodes,
+  cg16.edges,
+  "c0",
+  cg16.nodes.slice(1).map((n) => n.id),
+  [15]
+);
 log();
 
 // 3. Yen's
