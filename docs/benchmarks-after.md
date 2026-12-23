@@ -1,5 +1,7 @@
 Benchmarked on 2026-12-23, AMD Ryzen 3 3250U (4 logical cores), Windows 10.0.26300, Node v24.18.0 (this is run 1 of 2; npm banner lines omitted).
 
+Labels corrected after the run; all figures unchanged.
+
 Rows where run 2's median differed from run 1 by more than 25% (relative to run 1): 12-node complete graph, 7 stops (median 1.551 ms vs 2.215 ms, +43%). All other rows' medians were within 25%. (Heap deltas were not compared; they are noise-level readings around 0 MB.)
 
 # Benchmark results
@@ -22,11 +24,11 @@ Median of 25 runs after 3 warm-ups; seeded RNG picks the start/end pairs.
 
 \* Each Dijkstra time includes building the adjacency list, because `findShortestPath` rebuilds it on every call.
 
-## 2. solveMultiStopRoute (permutation TSP)
+## 2. solveMultiStopRoute (Held-Karp DP)
 
 Rows whose first run is under 100 ms report median/min/max of 25 runs after 3 warm-ups; slower rows are a single run (Min/Max shown as "-"). Heap delta = heapUsed after the first run minus before it, with global.gc() called before each reading (so it is the memory still retained, result held, not the peak). The loop for a dataset stops once a run exceeds 30 s.
 
-| Dataset | Stops | Permutations | Runs | Median | Min | Max | Heap delta |
+| Dataset | Stops | Orderings (n!, not enumerated) | Runs | Median | Min | Max | Heap delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 6-warehouse seed dataset | 3 | 6 | 25 | 0.241 ms | 0.218 ms | 0.395 ms | -0.02 MB |
 | 6-warehouse seed dataset | 4 | 24 | 25 | 0.420 ms | 0.380 ms | 1.107 ms | 0.00 MB |

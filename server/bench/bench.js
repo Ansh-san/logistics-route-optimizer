@@ -166,7 +166,7 @@ log("\\* Each Dijkstra time includes building the adjacency list, because `findS
 log();
 
 // 2. Multi-stop
-log("## 2. solveMultiStopRoute (permutation TSP)");
+log("## 2. solveMultiStopRoute (Held-Karp DP)");
 log();
 log(
   `Rows whose first run is under ${FAST_THRESHOLD_MS} ms report median/min/max of ${RUNS} runs after ${WARMUPS} warm-ups; slower rows are a single run (Min/Max shown as "-"). ` +
@@ -174,7 +174,7 @@ log(
     `The loop for a dataset stops once a run exceeds ${TIME_LIMIT_MS / 1000} s.`
 );
 log();
-log("| Dataset | Stops | Permutations | Runs | Median | Min | Max | Heap delta |");
+log("| Dataset | Stops | Orderings (n!, not enumerated) | Runs | Median | Min | Max | Heap delta |");
 log("|---|---:|---:|---:|---:|---:|---:|---:|");
 
 function factorial(n) {
