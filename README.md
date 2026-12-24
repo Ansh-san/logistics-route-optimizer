@@ -59,7 +59,7 @@ See the **top 2 alternate paths** between any two points side by side, powered b
 A vehicle icon glides smoothly along the calculated route in real time, interpolated across the actual road geometry.
 
 ### 🌗 Dark Mode
-Full dark theme support, including dynamically swapped dark map tiles.
+Full dark theme support, including a dark map mode (OpenStreetMap tiles darkened with a CSS filter, so no API key is needed).
 
 ### 🌐 Full MERN Stack
 - **MongoDB Atlas** — cloud-hosted graph data (warehouses & routes)
