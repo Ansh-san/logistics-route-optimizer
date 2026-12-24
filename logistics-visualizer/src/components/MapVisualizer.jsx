@@ -19,10 +19,8 @@ const TILE_LIGHT = {
   url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 };
-const TILE_DARK = {
-  url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  attribution: '&copy; OpenStreetMap contributors &copy; <a href="https://carto.com/">CARTO</a>',
-};
+// Same keyless OpenStreetMap tiles; the dark look comes from the .dark-map-tiles CSS filter.
+const TILE_DARK = TILE_LIGHT;
 
 // Distinct colors for each compared path
 const COMPARISON_COLORS = [
@@ -163,9 +161,10 @@ function DynamicTileLayer({ isDark, onTileError, onTileLoad }) {
   const tile = isDark ? TILE_DARK : TILE_LIGHT;
   return (
     <TileLayer
-      key={tile.url} // key change forces Leaflet to reload tiles on theme swap
+      key={isDark ? "dark" : "light"} // the URL is the same in both themes; a key change forces Leaflet to reload tiles (and apply className)
       attribution={tile.attribution}
       url={tile.url}
+      className={isDark ? "dark-map-tiles" : undefined}
       eventHandlers={{
         tileerror: onTileError,
         tileload: onTileLoad,
